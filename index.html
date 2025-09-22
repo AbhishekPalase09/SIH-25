@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Digital Yantra Generator — National Yantra Lab</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.154.0/build/three.min.js"></script>
+<style>
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+.card-shadow { box-shadow: 0 6px 18px rgba(33,33,33,0.06); border-radius: 12px; }
+.svg-panel { background: linear-gradient(180deg,#fbfbff,#fff); border:1px solid #eaeaf2; border-radius: 8px; padding:12px; }
+.info-scroll { max-height: 240px; overflow:auto; padding-right:6px; }
+</style>
+</head>
+<body class="bg-slate-50">
+<div class="max-w-7xl mx-auto p-6">
+<header class="flex items-center justify-between mb-6">
+<div>
+<h1 class="text-2xl font-semibold">Digital Yantra Generator</h1>
+<p class="text-sm text-slate-600 mt-1">Generate accurate yantra dimensions & visualizations for any latitude / longitude in India — heritage + science.</p>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-sm text-slate-500">Language:</div>
+<select id="lang" class="px-3 py-2 border rounded-md bg-white">
+<option value="en">English</option>
+<option value="hi">हिन्दी</option>
+</select>
+</div>
+</header>
+
+<main class="grid grid-cols-12 gap-6">
+<section class="col-span-4">
+<div class="card-shadow p-4 bg-white">
+<h2 class="text-lg font-medium">Create a Yantra</h2>
+<p class="text-sm text-slate-500">Select a yantra, add location and size, then generate blueprints & preview.</p>
+
+<div class="mt-4 space-y-3">
+<label class="block text-sm">Yantra type</label>
+<select id="yantraType" class="w-full border px-3 py-2 rounded-md">
+<option value="samrat">Samrat Yantra (Sundial)</option>
+<option value="rama">Rama / Ram Yantra</option>
+<option value="digamsa">Digamsa Yantra</option>
+</select>
+
+<label class="block text-sm">Latitude (°)</label>
+<input id="latitude" type="number" step="0.0001" value="28.6139" class="w-full border px-3 py-2 rounded-md" />
+
+<label class="block text-sm">Longitude (°)</label>
+<input id="longitude" type="number" step="0.0001" value="77.2090" class="w-full border px-3 py-2 rounded-md" />
+
+<div id="sizeInputs" class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-sm">Radius / Size (m)</label>
+<input id="sizeMeters" type="number" step="0.1" value="5" class="w-full border px-3 py-2 rounded-md" />
+</div>
+<div>
+<label class="block text-sm">Scale (px/m)</label>
+<input id="scalePx" type="number" step="1" value="60" class="w-full border px-3 py-2 rounded-md" />
+</div>
+</div>
+
+<div class="flex gap-2 mt-3">
+<button id="generateBtn" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-md">Generate</button>
+<button id="saveBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-md">Save Design</button>
+<button id="listBtn" class="bg-gray-200 px-3 py-2 rounded-md">Saved Designs</button>
+</div>
+</div>
+
+<div class="card-shadow mt-4 p-4 bg-white">
+<h3 class="font-semibold">About Yantras</h3>
+<div id="yantraInfo" class="text-sm text-slate-600 info-scroll mt-2">
+<p>Select a yantra and click Generate to see how the instrument is computed and visualized. Yantras are built using astronomical geometry — the sun's direction projected onto instrument surfaces.</p>
+</div>
+</div>
+
+<div id="savedListPanel" class="card-shadow mt-4 p-4 bg-white hidden">
+<div class="flex justify-between items-center">
+<h3 class="font-semibold">Saved Designs</h3>
+<button id="closeSaved" class="text-sm text-slate-500">Close</button>
+</div>
+<div id="savedList" class="mt-3 text-sm"></div>
+</div>
+
+</section>
+
+<section class="col-span-5">
+<div class="card-shadow p-4 bg-white">
+<div class="flex justify-between items-start">
+<h2 class="text-lg font-medium">Blueprint Preview</h2>
+<div class="text-sm text-slate-500">Interactive SVG — download using the Export button</div>
+</div>
+
+<div class="mt-3 svg-panel">
+<div class="flex justify-between items-center mb-2">
+<div class="text-sm text-slate-500">2D view</div>
+<div class="flex gap-2">
+<button id="exportSvg" class="px-2 py-1 bg-slate-100 rounded">Export SVG</button>
+<button id="exportPng" class="px-2 py-1 bg-slate-100 rounded">Export PNG</button>
+</div>
+</div>
+<div id="svgContainer" class="w-full flex justify-center items-center">
+</div>
+<div class="mt-3 flex items-center gap-3">
+<label class="text-sm">Simulate time</label>
+<input id="timeRange" type="range" min="0" max="24" value="12" class="w-full" />
+<div id="timeLabel" class="w-20 text-right text-sm text-slate-600">12:00</div>
+</div>
+</div>
+
+<div id="paramsCard" class="mt-3 grid grid-cols-2 gap-3">
+</div>
+
+</div>
+</section>
+
+<section class="col-span-3">
+<div class="card-shadow p-4 bg-white">
+<h3 class="font-semibold">3D Preview</h3>
+<p class="text-sm text-slate-500">Rotate & zoom the virtual yantra. Shows approximate 3D geometry for demonstration.</p>
+<div id="threeContainer" style="height:320px; margin-top:10px; border-radius:8px; overflow:hidden;"></div>
+<div class="mt-3 flex gap-2">
+<button id="toggle3D" class="px-3 py-1 rounded bg-slate-100">Reset View</button>
+</div>
+</div>
+
+<div class="card-shadow mt-4 p-4 bg-white">
+<h4 class="font-semibold">Yantra Info & Uses</h4>
+<div id="usesList" class="text-sm text-slate-600 mt-2 info-scroll">
+</div>
+</div>
+
+<div class="card-shadow mt-4 p-4 bg-white">
+<h4 class="font-semibold">Video Demonstrations</h4>
+<div class="mt-2 space-y-4">
+<video controls class="w-full rounded-md">
+<source src="videos/yantra_1.mp4" type="video/mp4">
+Your browser does not support the video tag.
+</video>
+<video controls class="w-full rounded-md">
+<source src="videos/yantra_2.mp4" type="video/mp4">
+Your browser does not support the video tag.
+</video>
+<video controls class="w-full rounded-md">
+<source src="videos/yantra_3.mp4" type="video/mp4">
+Your browser does not support the video tag.
+</video>
+</div>
+</div>
+
+</section>
+</main>
+
+<footer class="mt-8 text-center text-slate-500 text-sm">National Yantra Lab • Heritage & Astronomy • Demo-ready</footer>
+</div>
+
+<script>
+/* ===========================
+Frontend app logic
+Uses /api/yantras and /api/generate
+=========================== */
+
+const API = "";
+
+const yantraInfoEls = {
+en: {
+title: "Select a yantra and click Generate.",
+samratDesc: "Samrat Yantra is a giant sundial. Gnomon tilt equals the latitude; hour lines are computed by projection.",
+ramaDesc: "Rama Yantra: vertical circular walls for altitude/azimuth readings.",
+digamsaDesc: "Digamsa: horizontal circular dial with azimuth/elevation rings for star/sun mapping."
+},
+hi: {
+title: "एक यंत्र चुनें और Generate पर क्लिक करें।",
+samratDesc: "सम्राट यन्त्र एक विशाल सूर्य घड़ी है। ग्नोमन का झुकाव अक्षांश के बराबर होता है।",
+ramaDesc: "रामा यन्त्र: ऊर्ध्वाधर वृत्ताकार दीवारें ऊँचाई/दिशा मापने के लिए।",
+digamsaDesc: "दिगम्सा: क्षैतिज वृत्ताकार संकेतक, दिशांश/ऊँचाई चक्र।"
+}
+};
+
+let currentLang = "en";
+let currentYantra = "samrat";
+let lastGenerated = null;
+
+// UI elements
+const yantraTypeEl = document.getElementById("yantraType");
+const latEl = document.getElementById("latitude");
+const lonEl = document.getElementById("longitude");
+const sizeEl = document.getElementById("sizeMeters");
+const scaleEl = document.getElementById("scalePx");
+const genBtn = document.getElementById("generateBtn");
+const svgContainer = document.getElementById("svgContainer");
+const paramsCard = document.getElementById("paramsCard");
+const timeRange = document.getElementById("timeRange");
+const timeLabel = document.getElementById("timeLabel");
+const usesList = document.getElementById("usesList");
+const yantraInfoDiv = document.getElementById("yantraInfo");
+const langSelect = document.getElementById("lang");
+const saveBtn = document.getElementById("saveBtn");
+const listBtn = document.getElementById("listBtn");
+const savedListPanel = document.getElementById("savedListPanel");
+const savedListEl = document.getElementById("savedList");
+const closeSaved = document.getElementById("closeSaved");
+const exportSvgBtn = document.getElementById("exportSvg");
+const exportPngBtn = document.getElementById("exportPng");
+
+// initialize
+async function init() {
+// seed info and uses panel
+updateLang();
+yantraTypeEl.addEventListener("change", () => {
+currentYantra = yantraTypeEl.value;
+updateLang();
+});
+langSelect.addEventListener("change", () => {
+currentLang = langSelect.value;
+updateLang();
+});
+
+genBtn.addEventListener("click", generate);
+timeRange.addEventListener("input", () => {
+const h = parseInt(timeRange.value);
+timeLabel.textContent = `${h}:00`;
+if (lastGenerated) animateShadow(lastGenerated, h);
+});
+
+saveBtn.addEventListener("click", saveDesign);
+listBtn.addEventListener("click", showSaved);
+closeSaved.addEventListener("click", () => savedListPanel.classList.add("hidden"));
+
+exportSvgBtn.addEventListener("click", exportSVG);
+exportPngBtn.addEventListener("click", exportPNG);
+
+// initial generate
+await generate();
+}
+
+// update language-dependent UI snippets
+function updateLang() {
+const info = yantraInfoEls[currentLang];
+yantraInfoDiv.innerHTML = `<p>${info.title}</p><p class="mt-2">${currentYantra==="samrat"?info.samratDesc:currentYantra==="rama"?info.ramaDesc:info.digamsaDesc}</p>`;
+// update uses
+if (currentYantra === "samrat") {
+usesList.innerHTML = `<ul class="list-disc pl-5"><li>Time measurement (solar time)</li><li>Educational showpiece</li><li>Observational marker for equinoxes/solstices</li></ul>`;
+} else if (currentYantra === "rama") {
+usesList.innerHTML = `<ul class="list-disc pl-5"><li>Altitude & azimuth measurement</li><li>Latitude determination</li></ul>`;
+} else {
+usesList.innerHTML = `<ul class="list-disc pl-5"><li>Azimuth & elevation mapping</li><li>Teaching spherical geometry</li></ul>`;
+}
+}
+
+// call server generator
+async function generate() {
+currentYantra = yantraTypeEl.value;
+const payload = {
+type: currentYantra,
+latitude: parseFloat(latEl.value),
+longitude: parseFloat(lonEl.value)
+};
+// size params
+const meters = parseFloat(sizeEl.value) || 5;
+const scale = parseFloat(scaleEl.value) || 60;
+if (currentYantra === "samrat") {
+payload.dialRadiusMeters = meters;
+payload.scalePxPerMeter = scale;
+} else if (currentYantra === "rama") {
+payload.ringRadiusMeters = meters;
+payload.scalePxPerMeter = scale;
+} else {
+payload.dialRadiusMeters = meters;
+payload.scalePxPerMeter = scale;
+}
+
+const r = await fetch(API + "/api/generate", {
+method: "POST",
+headers: { "Content-Type":"application/json" },
+body: JSON.stringify(payload)
+});
+const data = await r.json();
+lastGenerated = data;
+renderBlueprint(data);
+renderParamsCard(data);
+render3D(data);
+animateShadow(data, parseInt(timeRange.value || 12));
+}
+
+// Render SVG blueprint per yantra type
+function renderBlueprint(data) {
+const cx = data.svgCenterPx || 400;
+const size = cx * 2;
+let svg = `<svg id="mainSvg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
+// background
+svg += `<rect width="${size}" height="${size}" fill="white"/>`;
+// center
+svg += `<circle cx="${cx}" cy="${cx}" r="3" fill="#111" />`;
+  // Add compass overlay
+  svg += `<g id="compass" stroke="#334155" stroke-width="1.5" font-size="14" fill="#334155" style="font-weight:bold;">`;
+  // North line and label
+  svg += `<line x1="${cx}" y1="${cx}" x2="${cx}" y2="${cx - 40}" />`;
+  svg += `<text x="${cx}" y="${cx - 50}" text-anchor="middle">N</text>`;
+  // South line and label
+  svg += `<line x1="${cx}" y1="${cx}" x2="${cx}" y2="${cx + 40}" />`;
+  svg += `<text x="${cx}" y="${cx + 65}" text-anchor="middle">S</text>`;
+  // East line and label
+  svg += `<line x1="${cx}" y1="${cx}" x2="${cx + 40}" y2="${cx}" />`;
+  svg += `<text x="${cx + 50}" y="${cx + 5}" alignment-baseline="middle">E</text>`;
+  // West line and label
+  svg += `<line x1="${cx}" y1="${cx}" x2="${cx - 40}" y2="${cx}" />`;
+  svg += `<text x="${cx - 50}" y="${cx + 5}" text-anchor="end" alignment-baseline="middle">W</text>`;
+  svg += `</g>`;
+if (data.type === "samrat") {
+const Rpx = data.dialRadiusMeters * data.scalePxPerMeter;
+svg += `<circle cx="${cx}" cy="${cx}" r="${Rpx}" fill="none" stroke="#d1d5db" stroke-width="1"/>`;
+svg += `<line x1="${cx}" y1="${cx}" x2="${cx}" y2="${cx - Rpx}" stroke="#0f172a" stroke-width="2"/>`;
+svg += `<text x="${cx+8}" y="${cx - Rpx + 18}" font-size="12" fill="#374151">Noon (North)</text>`;
+for (let ln of data.lines) {
+const ex = ln.end.x;
+const ey = ln.end.y;
+svg += `<line x1="${cx}" y1="${cx}" x2="${ex}" y2="${ey}" stroke="#0ea5e9" stroke-width="1.6"/>`;
+const lx = cx + (ex - cx) * 0.82;
+const ly = cx + (ey - cx) * 0.82;
+svg += `<text x="${lx+4}" y="${ly+4}" font-size="12" fill="#0ea5e9">${ln.hour}:00</text>`;
+}
+// gnomon (triangle)
+svg += `<polygon points="${cx-8},${cx+12} ${cx+8},${cx+12} ${cx},${cx-80}" fill="#fef3c7" stroke="#92400e"/>`;
+svg += `<text x="18" y="${size-22}" font-size="13" fill="#374151">Gnomon tilt = ${data.tiltDeg}°</text>`;
+} else if (data.type === "rama") {
+const Rpx = data.ringRadiusMeters * data.scalePxPerMeter;
+svg += `<circle cx="${cx}" cy="${cx}" r="${Rpx}" fill="none" stroke="#c7d2fe" stroke-width="2"/>`;
+svg += `<circle cx="${cx}" cy="${cx}" r="${Rpx*0.6}" fill="none" stroke="#e9d5ff" stroke-width="1.2"/>`;
+// markers
+for (let m of data.markers) {
+svg += `<circle cx="${m.x}" cy="${m.y}" r="2" fill="#7c3aed"/>`;
+// label  every 45 degrees
+if (m.azimuthDeg % 45 === 0) {
+svg += `<text x="${m.x+6}" y="${m.y+4}" font-size="11" fill="#4c1d95">${m.azimuthDeg}°</text>`;
+}
+}
+svg += `<text x="18" y="${size-22}" font-size="13" fill="#374151">Ring radius = ${data.ringRadiusMeters} m</text>`;
+} else if (data.type === "digamsa") {
+const Rpx = data.dialRadiusMeters * data.scalePxPerMeter;
+svg += `<circle cx="${cx}" cy="${cx}" r="${Rpx}" fill="none" stroke="#c7f9dd" stroke-width="2"/>`;
+// azimuth ticks
+for (let a of data.azimuths) {
+svg += `<line x1="${cx}" y1="${cx}" x2="${a.x}" y2="${a.y}" stroke="#059669" stroke-width="1"/>`;
+if (a.az % 45 === 0) svg += `<text x="${a.x+6}" y="${a.y+6}" font-size="11" fill="#065f46">${a.az}°</text>`;
+}
+for (let ring of data.rings) {
+svg += `<circle cx="${cx}" cy="${cx}" r="${ring.rPx}" fill="none" stroke="#fef3c7" stroke-width="1" />`;
+svg += `<text x="${cx + 6}" y="${cx - ring.rPx + 16}" font-size="11" fill="#92400e">${ring.elevationDeg}°</text>`;
+}
+}
+
+svg += `</svg>`;
+svgContainer.innerHTML = svg;
+}
+
+// render parameter card
+function renderParamsCard(data) {
+const html = [];
+html.push(`<div class="p-3 bg-white border rounded card-shadow">`);
+html.push(`<h4 class="font-semibold mb-2">${data.name || data.type.toUpperCase()}</h4>`);
+html.push(`<div class="text-sm text-slate-600">Lat: ${data.location.latitude}°, Lon: ${data.location.longitude}°</div>`);
+if (data.type === "samrat") {
+html.push(`<div class="mt-2 text-sm"><strong>Gnomon tilt:</strong> ${data.tiltDeg}°</div>`);
+html.push(`<div class="mt-1 text-sm"><strong>Dial radius:</strong> ${data.dialRadiusMeters} m</div>`);
+} else if (data.type === "rama") {
+html.push(`<div class="mt-2 text-sm"><strong>Ring radius:</strong> ${data.ringRadiusMeters} m</div>`);
+} else if (data.type === "digamsa") {
+html.push(`<div class="mt-2 text-sm"><strong>Dial radius:</strong> ${data.dialRadiusMeters} m</div>`);
+}
+html.push(`</div>`);
+paramsCard.innerHTML = html.join("");
+}
+
+// animate shadow by overlaying a bold line on SVG
+function animateShadow(data, hour) {
+const svg = document.getElementById("mainSvg");
+if (!svg) return;
+// remove previous shadow
+const old = svg.querySelector("#shadowLine");
+if (old) old.remove();
+
+if (data.type === "samrat") {
+// Hdeg = 15*(hour-12)
+const Hdeg = 15 * (hour - 12);
+const phi = data.location.latitude * Math.PI/180;
+const H = Hdeg * Math.PI/180;
+const num = Math.sin(H), denom = Math.tan(phi)*Math.cos(H);
+const theta = Math.atan2(num, denom);
+const cx = data.svgCenterPx;
+const Rpx = data.dialRadiusMeters * data.scalePxPerMeter;
+const ex = cx + Rpx * Math.sin(theta);
+const ey = cx - Rpx * Math.cos(theta);
+const ns = document.createElementNS("http://www.w3.org/2000/svg", "line");
+ns.setAttribute("id", "shadowLine");
+ns.setAttribute("x1", cx);
+ns.setAttribute("y1", cx);
+ns.setAttribute("x2", ex);
+ns.setAttribute("y2", ey);
+ns.setAttribute("stroke", "rgba(0,0,0,0.6)");
+ns.setAttribute("stroke-width", "6");
+ns.setAttribute("stroke-linecap", "round");
+svg.appendChild(ns);
+} else {
+// simple rotation for other yantras: rotate a line by hour*15 deg
+const cx = data.svgCenterPx;
+const Rpx = (data.dialRadiusMeters || data.ringRadiusMeters || 4) * (data.scalePxPerMeter||60);
+const theta = (hour / 24) * 2 * Math.PI;
+const ex = cx + Rpx * Math.cos(theta);
+const ey = cx + Rpx * Math.sin(theta);
+const ns = document.createElementNS("http://www.w3.org/2000/svg", "line");
+ns.setAttribute("id", "shadowLine");
+ns.setAttribute("x1", cx);
+ns.setAttribute("y1", cx);
+ns.setAttribute("x2", ex);
+ns.setAttribute("y2", ey);
+ns.setAttribute("stroke", "rgba(0,0,0,0.45)");
+ns.setAttribute("stroke-width", "5");
+ns.setAttribute("stroke-linecap", "round");
+svg.appendChild(ns);
+}
+}
+
+// 3D preview (simple)
+let threeScene = null;
+let threeRenderer = null;
+let threeCamera = null;
+function render3D(data) {
+const container = document.getElementById("threeContainer");
+container.innerHTML = "";
+const width = container.clientWidth;
+const height = container.clientHeight || 320;
+
+// Renderer
+threeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+threeRenderer.setSize(width, height);
+container.appendChild(threeRenderer.domElement);
+
+// Scene & Camera
+threeScene = new THREE.Scene();
+threeScene.background = new THREE.Color(0xffffff);
+threeCamera = new THREE.PerspectiveCamera(45, width/height, 0.1, 2000);
+threeCamera.position.set(0, 60, 140);
+
+// Light
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
+hemi.position.set(0,200,0);
+threeScene.add(hemi);
+const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+dir.position.set(0,200,100);
+threeScene.add(dir);
+
+// ground plane
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400,400), new THREE.MeshPhongMaterial({ color: 0xf8fafc }));
+ground.rotation.x = -Math.PI/2;
+threeScene.add(ground);
+
+// Yantra geometry (simple blocky shapes)
+const baseMaterial = new THREE.MeshLambertMaterial({ color: 0x111827 });
+const accent = new THREE.MeshLambertMaterial({ color: 0x0ea5e9 });
+
+if (data.type === "samrat") {
+const tilt = data.tiltDeg || 28;
+// base disk
+const R = (data.dialRadiusMeters || 5) * 2; // visual scale
+const baseGeom = new THREE.CylinderGeometry(R, R, 2, 64);
+const baseMesh = new THREE.Mesh(baseGeom, new THREE.MeshLambertMaterial({ color: 0xf8fafc, side: THREE.DoubleSide }));
+baseMesh.position.y = 1;
+threeScene.add(baseMesh);
+// gnomon as tall triangular prism (approx)
+const gnomonGeom = new THREE.BoxGeometry(6, 80, 20);
+const gnomon = new THREE.Mesh(gnomonGeom, accent);
+gnomon.position.set(0,40,0);
+gnomon.rotation.z = -toRad(tilt);
+threeScene.add(gnomon);
+} else if (data.type === "rama") {
+const R = (data.ringRadiusMeters || 4) * 6;
+const ringGeom = new THREE.TorusGeometry(R, 1.2, 16, 100);
+const ringMesh = new THREE.Mesh(ringGeom, accent);
+ringMesh.rotation.x = Math.PI/2;
+ringMesh.position.y = 25;
+threeScene.add(ringMesh);
+// second perpendicular ring
+const ring2 = ringMesh.clone();
+ring2.rotation.y = Math.PI/2;
+threeScene.add(ring2);
+} else {
+// digamsa
+const R = (data.dialRadiusMeters || 3.5) * 6;
+const diskGeom = new THREE.RingGeometry(R*0.7, R, 64);
+const disk = new THREE.Mesh(diskGeom, new THREE.MeshLambertMaterial({ color: 0xfef3c7, side: THREE.DoubleSide }));
+disk.rotation.x = -Math.PI/2;
+disk.position.y = 1;
+threeScene.add(disk);
+}
+
+// Controls: simple orbit using mouse drag (manual)
+let isDown = false, lastX=0, lastY=0, rotY=0, rotX=0;
+function onDown(e){ isDown=true; lastX=e.clientX; lastY=e.clientY; }
+function onUp(){ isDown=false; }
+function onMove(e){ if(!isDown) return; const dx = e.clientX - lastX; const dy = e.clientY - lastY; rotY += dx*0.01; rotX += dy*0.01; threeScene.rotation.y = rotY; threeScene.rotation.x = rotX; lastX = e.clientX; lastY = e.clientY; }
+
+threeRenderer.domElement.addEventListener("mousedown", onDown);
+window.addEventListener("mouseup", onUp);
+window.addEventListener("mousemove", onMove);
+
+function animate3() {
+requestAnimationFrame(animate3);
+threeRenderer.render(threeScene, threeCamera);
+}
+animate3();
+}
+
+// Save design to backend
+async function saveDesign() {
+if (!lastGenerated) { alert("Generate first"); return; }
+const name = prompt("Design name (e.g., 'Rumtek Samrat 2025')", `${lastGenerated.type.toUpperCase()}_${lastGenerated.location.latitude}_${lastGenerated.location.longitude}`);
+if (!name) return;
+const payload = {
+name,
+yantra_type: lastGenerated.type,
+latitude: lastGenerated.location.latitude,
+longitude: lastGenerated.location.longitude,
+params: lastGenerated
+};
+const r = await fetch(API + "/api/saveDesign", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+const j = await r.json();
+if (j.ok) alert("Saved (id:"+j.id+")");
+else alert("Save failed");
+}
+
+// Show saved designs
+async function showSaved() {
+const r = await fetch(API + "/api/listDesigns");
+const arr = await r.json();
+savedListEl.innerHTML = arr.length===0? "<div class='text-sm text-slate-500'>No saved designs.</div>": arr.map(d=>{
+return `<div class="border-b py-2"><div class="font-medium">${escapeHtml(d.name)}</div><div class="text-xs text-slate-500">Type: ${d.yantra_type} • ${d.latitude.toFixed(3)}, ${d.longitude.toFixed(3)}</div>
+<div class="mt-2"><button data-id="${d.id}" class="loadDesignBtn px-2 py-1 bg-slate-100 rounded text-sm">Load</button></div></div>`;
+}).join("");
+savedListPanel.classList.remove("hidden");
+// attach handlers
+document.querySelectorAll(".loadDesignBtn").forEach(btn=>{
+btn.addEventListener("click", async (e)=>{
+const id = e.target.dataset.id;
+const picked = arr.find(x=>x.id==id);
+if (!picked) return;
+// load design params into UI and regenerate
+yantraTypeEl.value = picked.yantra_type;
+latEl.value = picked.latitude;
+lonEl.value = picked.longitude;
+// size if present
+const p = picked.params || {};
+if (p.dialRadiusMeters) sizeEl.value = p.dialRadiusMeters;
+if (p.ringRadiusMeters) sizeEl.value = p.ringRadiusMeters;
+if (p.scalePxPerMeter) scaleEl.value = p.scalePxPerMeter;
+await generate();
+savedListPanel.classList.add("hidden");
+});
+});
+}
+
+// Export SVG to file
+function exportSVG() {
+const svgEl = document.getElementById("mainSvg");
+if (!svgEl) { alert("Generate first"); return; }
+const serializer = new XMLSerializer();
+const source = serializer.serializeToString(svgEl);
+const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url; a.download = "yantra.svg"; document.body.appendChild(a); a.click(); a.remove();
+URL.revokeObjectURL(url);
+}
+
+// Export PNG (rasterize)
+function exportPNG() {
+const svgEl = document.getElementById("mainSvg");
+if (!svgEl) { alert("Generate first"); return; }
+const serializer = new XMLSerializer();
+const source = serializer.serializeToString(svgEl);
+const img = new Image();
+const svgBlob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+const url = URL.createObjectURL(svgBlob);
+img.onload = () => {
+const canvas = document.createElement("canvas");
+canvas.width = img.width; canvas.height = img.height;
+const ctx = canvas.getContext("2d");
+ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+ctx.drawImage(img, 0, 0);
+const png = canvas.toDataURL("image/png");
+const a = document.createElement("a"); a.href = png; a.download = "yantra.png"; document.body.appendChild(a); a.click(); a.remove();
+URL.revokeObjectURL(url);
+};
+img.src = url;
+}
+
+// small utility
+function escapeHtml(s){ return s ? s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) : ''; }
+function toRad(d){ return d*Math.PI/180; }
+
+// initial call
+init();
+
+</script>
+</body>
+</html>
